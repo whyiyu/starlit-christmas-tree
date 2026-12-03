@@ -4,7 +4,7 @@
 
 纯前端 · 零构建 · 断网可跑 · 手机电脑自适应
 
-**在线体验** <https://ai520.app.workbuddy.host/?sharecode=RHZWH4GW3O>
+**在线体验** <https://whyiyu.github.io/starlit-christmas-tree/>
 
 
 
