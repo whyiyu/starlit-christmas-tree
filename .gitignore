@@ -5,6 +5,9 @@ node_modules/
 *.genie
 .workbuddy/
 
+# 本地临时产物（录屏帧、截图、浏览器 profile，内容可能很大且含个人照片）
+tmp/
+
 # 系统杂物
 .DS_Store
 Thumbs.db
