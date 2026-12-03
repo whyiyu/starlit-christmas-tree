@@ -63,8 +63,8 @@ site\vendor\         运行时要用的全部静态资源：
                      three.js、mediapipe（wasm + 胶水代码）、手势模型、字体
                      页面运行时只读这里，没有 node_modules，也不用装任何依赖
 
-（site\__rec_cosmic.html、site\__rec_photos\、tmp\、.shots\ 是做预览图/录屏时
-  留下的临时文件，页面不引用，分发或上传时可以删掉。）
+（tmp\ 里是录屏/截图留下的临时文件：__rec_photos\ 真人照片、__rec_cosmic.html、
+  .shots\ 截图。页面不引用，已被 .gitignore 忽略，可以随时删掉。）
 
 
 【以后想加新配色】
@@ -111,7 +111,7 @@ site\vendor\         运行时要用的全部静态资源：
   · 站点总大小约 28MB，几乎全在 vendor（27MB）：
     手势模型 7.8MB + mediapipe wasm 17MB + three.js 1.3MB
     （wasm 只在点了「授权摄像头」之后才加载，首屏不受影响）
-  · 上传前可以排除 __rec_*、tmp、.shots 这些临时文件，不影响使用
+  · 录制残留都在 tmp\（已被忽略），上传前不用管，也不会被发布出去
 
 如果只是想发个链接给朋友看，用手机打开也能看，
 不需要对方装任何东西。
