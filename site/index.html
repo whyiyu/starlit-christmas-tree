@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>圣诞树 · 选一个开始</title>
@@ -109,6 +110,22 @@
     }
     .card:hover .go { color: var(--accent); }
 
+    .group-title {
+        grid-column: 1 / -1;
+        margin: 18px 0 2px;
+        padding-bottom: 8px;
+        border-bottom: 1px solid rgba(255,255,255,0.07);
+        font-size: 12px; letter-spacing: 5px; color: #8d8578;
+        text-align: left;
+    }
+    .group-title:first-child { margin-top: 0; }
+    .badge {
+        display: inline-block; margin-left: 10px; padding: 2px 7px;
+        border: 1px solid rgba(240,192,99,.32); border-radius: 999px;
+        font-size: 10px; letter-spacing: 1px; color: #c9a15c;
+        vertical-align: middle;
+    }
+
     .key {
         position: absolute; top: 12px; right: 14px;
         font: 10px/1 Consolas, monospace; letter-spacing: 0;
@@ -191,13 +208,13 @@
 
 <div class="wrap">
     <h1>Merry Christmas</h1>
-    <p class="sub">选一棵树开始 · 按数字键也可直接进入</p>
+    <p class="sub">选一棵树开始 · 按数字键 1~12 直接进入</p>
 
     <div class="grid" id="grid"></div>
 
     <p class="foot">
-        手势：握拳聚成树 · 张手散作星尘 · 移动手掌转视角 · 捏合抓一张照片<br>
-        没有摄像头会自动降级为鼠标点击 · <code>H</code> 隐藏界面 · <code>D</code> 显示诊断面板
+        经典系列：手势握拳聚树 / 张手散开 / 捏合看照片，<code>H</code> 隐藏界面 · <code>D</code> 诊断面板<br>
+        星绘画树系列：星星画树动画 + 可填写祝福语、导出成品图、生成专属链接发给朋友
     </p>
 </div>
 
@@ -212,7 +229,7 @@
    ============================================================ */
 const THEMES = [
     {
-        id: 'gold',
+        id: 'gold', group: '经典系列',
         name: '鎏金',
         sub: '暖金 · 富贵',
         file: 'dream-gold.html',
@@ -221,7 +238,7 @@ const THEMES = [
         pal: ['#241606', '#7a5416', '#e0a83c', '#ffd070', '#fffdf2', '#d8352c']
     },
     {
-        id: 'dream',
+        id: 'dream', group: '经典系列',
         name: '星夜',
         sub: '冷绿 · 星光',
         file: 'dream.html',
@@ -230,7 +247,7 @@ const THEMES = [
         pal: ['#0b2216', '#1f7a4a', '#4fbf7e', '#a8f0c4', '#fff7e2', '#c9b0ff']
     },
     {
-        id: 'cosmic',
+        id: 'cosmic', group: '经典系列',
         name: '星空',
         sub: '银白 · 星轨',
         file: 'cosmic.html',
@@ -239,7 +256,7 @@ const THEMES = [
         pal: ['#05070b', '#6a7c90', '#b8c8d8', '#ffffff', '#ffe6b0', '#4fc8e8']
     },
     {
-        id: 'classic',
+        id: 'classic', group: '经典系列',
         name: '经典',
         sub: '金绿红 · 珠宝感',
         file: 'classic.html',
@@ -248,13 +265,65 @@ const THEMES = [
         pal: ['#08190d', '#1b5c2a', '#3f8a4a', '#ffd966', '#fffbe8', '#b01818']
     },
     {
-        id: 'ice',
+        id: 'ice', group: '经典系列',
         name: '冰雪',
         sub: '霜白 · 冰蓝',
         file: 'ice.html',
         accent: '#8fd8ff',
         glow: 'rgba(143, 216, 255, 0.20)',
         pal: ['#061826', '#1a5378', '#5fb0d8', '#c8ecff', '#ffffff', '#6f8fd8']
+    },
+    {
+        id: 'pink', group: '经典系列',
+        name: '粉色',
+        sub: '樱粉 · 薄荷',
+        file: 'pink.html',
+        accent: '#ff9fd0', glow: 'rgba(255, 159, 208, 0.20)',
+        pal: ['#2a0a20', '#8f2e5c', '#ff8fc4', '#ffc8e4', '#fff2f8', '#7fe0c8']
+    },
+
+    /* ---- 星绘画树系列：星星画树动画 + 冰湖星空，配色沿用经典系列并新增粉色 ---- */
+    {
+        id: 'aurora-gold', group: '星绘画树',
+        name: '星绘·鎏金', sub: '暖金 · 星轨成树',
+        file: 'aurora-gold.html',
+        accent: '#f0c063', glow: 'rgba(240, 192, 99, 0.22)',
+        pal: ['#241606', '#7a5416', '#e0a83c', '#ffd070', '#fffdf2', '#d8352c']
+    },
+    {
+        id: 'aurora-dream', group: '星绘画树',
+        name: '星绘·星夜', sub: '翠绿 · 星光成树',
+        file: 'aurora-dream.html',
+        accent: '#7fe0a6', glow: 'rgba(127, 224, 166, 0.20)',
+        pal: ['#0b2216', '#1f7a4a', '#4fbf7e', '#a8f0c4', '#fff7e2', '#c9b0ff']
+    },
+    {
+        id: 'aurora-cosmic', group: '星绘画树',
+        name: '星绘·星空', sub: '银白 · 星轨成树',
+        file: 'aurora-cosmic.html',
+        accent: '#cfe4ff', glow: 'rgba(190, 220, 255, 0.20)',
+        pal: ['#05070b', '#6a7c90', '#b8c8d8', '#ffffff', '#ffe6b0', '#4fc8e8']
+    },
+    {
+        id: 'aurora-classic', group: '星绘画树',
+        name: '星绘·经典', sub: '金绿红 · 珠宝感',
+        file: 'aurora-classic.html',
+        accent: '#e0bb52', glow: 'rgba(224, 187, 82, 0.20)',
+        pal: ['#08190d', '#1b5c2a', '#3f8a4a', '#ffd966', '#fffbe8', '#b01818']
+    },
+    {
+        id: 'aurora-ice', group: '星绘画树',
+        name: '星绘·冰雪', sub: '霜白 · 冰蓝',
+        file: 'aurora-ice.html',
+        accent: '#8fd8ff', glow: 'rgba(143, 216, 255, 0.20)',
+        pal: ['#061826', '#1a5378', '#5fb0d8', '#c8ecff', '#ffffff', '#6f8fd8']
+    },
+    {
+        id: 'aurora-pink', group: '星绘画树',
+        name: '星绘·粉色', sub: '樱粉 · 玫瑰',
+        file: 'aurora-pink.html',
+        accent: '#ff9ac8', glow: 'rgba(255, 154, 200, 0.20)',
+        pal: ['#2b101e', '#a83c70', '#ff9ecb', '#ffc9e3', '#fff7fb', '#e8477e']
     }
 ];
 
@@ -321,7 +390,17 @@ function themeArt(theme, seed) {
 
 /* ---------- 渲染卡片 ---------- */
 const grid = document.getElementById('grid');
+let lastGroup = null;
 THEMES.forEach((t, i) => {
+    if (t.group !== lastGroup) {
+        lastGroup = t.group;
+        const h = document.createElement('div');
+        h.className = 'group-title';
+        h.innerHTML = t.group + (t.group === '星绘画树'
+            ? '<span class="badge">可导出图片 · 生成祝福链接</span>'
+            : '<span class="badge">手势交互 · 生成祝福链接</span>');
+        grid.appendChild(h);
+    }
     const a = document.createElement('a');
     a.className = 'card';
     a.href = t.file;
@@ -362,5 +441,20 @@ document.addEventListener('keydown', (e) => {
     addEventListener('resize', draw);
 })();
 </script>
+<script>
+/* SHARECODE-AWARE 发布站的访问码随站内链接传递 */
+(function () {
+  var code = new URLSearchParams(location.search).get('sharecode');
+  if (!code) return;
+  document.querySelectorAll('a[href]').forEach(function (a) {
+    var href = a.getAttribute('href');
+    if (!href || /^(https?:|mailto:|tel:|javascript:|#)/i.test(href)) return;
+    var u = new URL(href, location.href);
+    if (!u.searchParams.has('sharecode')) u.searchParams.set('sharecode', code);
+    a.setAttribute('href', href + (href.indexOf('?') >= 0 ? '&' : '?') + 'sharecode=' + encodeURIComponent(code));
+  });
+})();
+</script>
+
 </body>
 </html>

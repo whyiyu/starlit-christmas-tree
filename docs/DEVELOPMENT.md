@@ -424,3 +424,84 @@ wasm 只在用户点击「授权摄像头」后才加载，不影响首屏；保
 **教训**：`importmap` 看起来很现代，但它的兼容性边界（iOS 16.4）比
 ES Module 本身（iOS 11）窄得多。面向国内移动端、尤其是微信/QQ 内置浏览器时，
 宁可用相对路径，不要用裸说明符。
+
+---
+
+## 十五、星绘画树系列：新增粉色 + 背景清理（2026-12-06）
+
+新增第六套 `aurora-pink.html`：树体樱粉，装饰玫瑰红 + 淡紫，
+背景用 `hue-rotate(112deg)` 把原来的冷蓝冰湖染成暗玫瑰调。
+
+按需求移除两处背景装饰，二者都是原站视觉里最抢视线的部分：
+
+1. **上方流光**：`const curtains = [...]` 的六条极光帘幕。
+   不能直接删着色器里的 `curtain()` 函数——GLSL 模板在构建时把数组展开进源码，
+   所以把数组置空最简单：`curtains.map(...)` 得到空串，`light` 保持 0，
+   像素 alpha 为 0，天空层全透明。CPU 回退里的两个 `for (const curtain of curtains)`
+   也会自然空转，不需要改回退代码。
+2. **下方远山**：`terrain` 图层里两段 `ridge(...)` 冰架，以及后面那组
+   `iceFaces` 棱面多边形。删到 `haze(surface, 781, 601, ...)` 为止，
+   保留冰面渐变、`icePlates()`、`fracture()` 冰裂纹和倒影遮罩。
+
+**顺序很重要**：`build_aurora.py` 先替换六组极光的 `lip/high` 颜色并校验数量，
+再清空数组。若先清理，数量校验会从 6 变 0 直接报错。
+
+清理用注释锚定整块正则删除，匹配数量不是 1 就退出，模板被改过时能立刻发现，
+不会静默漏改。星空、冰湖、雪花、彩带、树本体和导出 / 分享功能都不受影响。
+
+## 十六、树顶形状由叠加改为互斥二选一
+
+原实现把爱心直接叠在五角星中心（经典系列 `heartMesh` 压在 `star` 前、星绘系列把
+`Path2D` 心形画进金属星贴图），两者无法分开。本次改为互斥：
+
+- 经典系列：替换旧注入块，创建独立心形 mesh（材质取星体颜色），与 `star` 按
+  `window.__topShape` 切换 `visible`；有 `starSprite` 的四页还需改动画循环里
+  `starSprite.star.visible` 那行，否则每帧会把星体重新显示出来。
+- 星绘系列：另建一张 `metalHeart` canvas 画主题色心形，`drawRadiantStar` 里按
+  `window.__topShape` 在 `metal` / `metalHeart` 间选择 `drawImage`。
+
+**状态优先级**：URL `?shape=` > `localStorage` > 默认 `heart`。切换函数
+`window.__setTopShape` 统一处理状态、持久化、UI 高亮与右下角按钮文案。
+分享链接生成处追加 `shape` 参数，朋友打开时形状与发送方一致。
+
+**坑**：`demo=1` 下星绘系列在无头浏览器里只画树顶星、不画树体，是动画未推进，
+改用 `?qa=1&t=12` 定帧即可正常渲染；不是形状切换的问题。脚本重跑顺序保持
+`build_aurora → build_classic → add_heart → add_share_link → fix_sharecode`，
+`add_heart.py` 会先清理旧的 `HEART-ON-STAR` 块再注入，重复跑不会叠加。
+
+## 十七、爱心不再套用五角星的星芒
+
+星绘系列的 12 条放射射线是画死在 `corona` 贴图里的，`drawRadiantStar` 无论
+`window.__topShape` 是什么都会 `drawImage(corona)`，于是选爱心时也顶着五角星的
+光芒，看起来很假。
+
+改法：在 `createRadiantStar` 里另建 `coronaHeart` 画布，绘制时按形状二选一。
+
+**心形光晕的三个坑**（都是截图比对出来的）：
+
+1. 用 `shadowBlur` + `stroke` 描心形轮廓 → 出现一圈生硬线框，比星芒更假。
+2. 多层不同 `scale` 的 `fill` 叠加 → 出现明显的同心分层色带。
+3. 最终方案：单层大 `shadowBlur`（58）配近乎透明的 `fill`（alpha .015），
+   只靠 shadow 出光，边缘完全化开。
+
+另外把爱心贴图的绘制尺寸从 128 放大到 148，让它和五角星的视觉分量接近。
+
+经典系列不受影响：它的光晕是 `GLOW_TEX` 径向渐变，本来就没有射线。
+脚本 `tools/fix_heart_glow.py` 幂等，重跑 `build_aurora.py` 后需再跑一次；
+`add_heart.py` 已同步同样的实现。
+
+## 十八、经典系列爱心被泛光冲白、被树体遮挡
+
+经典系列心形材质直接取 `star.material.color` 并加 `emissive`，而 classic / ice 的
+星体本身是高 emissive + 高 metalness 的发光体，叠上 `UnrealBloomPass`
+（threshold 0.50 / strength 0.72）后心形整体过曝成一片白，轮廓糊掉。
+
+改法（`tools/fix_heart_material.py`）：
+
+- 材质换成 `MeshBasicMaterial`，颜色改用各页独立的主题色常量 `HEART_COLOR`
+  （比星体颜色更饱和），不再取星体颜色、不再加 emissive。
+- 加 `depthTest: false`：ice 页树体是不透明冰晶粒子，会写深度，
+  爱心即使 `renderOrder = 10` 也会被挡在后面。
+
+验证时 `classic.html` / `ice.html` 用 `?demo=1` 截出来是纯黑（模块脚本时序），
+要改用分享视图参数 `?to=x&wish=y` 才会正常出树。

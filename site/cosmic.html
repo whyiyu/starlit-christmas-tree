@@ -1,6 +1,36 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+<script>
+/* TOP-SHAPE-SWITCH 树顶形状二选一：URL > localStorage > 默认爱心 */
+(function () {
+  var params = new URLSearchParams(location.search);
+  var shape = params.get('shape');
+  if (shape !== 'heart' && shape !== 'star') {
+    try { shape = localStorage.getItem('xmas-top-shape'); } catch (e) { shape = null; }
+  }
+  window.__topShape = (shape === 'star') ? 'star' : 'heart';
+  window.__setTopShape = function (next) {
+    if (next !== 'heart' && next !== 'star') return;
+    window.__topShape = next;
+    try { localStorage.setItem('xmas-top-shape', next); } catch (e) {}
+    if (window.__applyTopShape) window.__applyTopShape();
+    document.querySelectorAll('[data-top-shape]').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-top-shape') === next);
+    });
+    var fab = document.getElementById('shape-fab');
+    if (fab) fab.textContent = next === 'heart' ? '♥ 爱心' : '★ 五角星';
+  };
+  document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('[data-top-shape]').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-top-shape') === window.__topShape);
+    });
+    var fab = document.getElementById('shape-fab');
+    if (fab) fab.textContent = window.__topShape === 'heart' ? '♥ 爱心' : '★ 五角星';
+  });
+})();
+</script>
+
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2305070b'/%3E%3Cpath d='M16 4l3.2 7.6L27 12.6l-5.8 5.1 1.8 8.1L16 21.4l-6.9 4.4 1.8-8.1L4.9 12.6l7.8-1z' fill='%23eaf3ff'/%3E%3C/svg%3E">
@@ -198,7 +228,15 @@ h1 { word-break: break-word; }
 
             <div class="setup-group">
                 <label class="setup-label">祝福语</label>
-                <input type="text" id="greeting-input" class="setup-input" placeholder="Merry Christmas" value="Merry Christmas" maxlength="25">
+                <textarea id="greeting-input" class="setup-input" rows="3" placeholder="Merry Christmas" maxlength="120">Merry Christmas</textarea>
+            </div>
+            <!-- TOP-SHAPE-SWITCH 树顶形状 -->
+            <div class="setup-group">
+                <label class="setup-label">树顶形状</label>
+                <div class="shape-switch">
+                    <button type="button" data-top-shape="heart" onclick="window.__setTopShape('heart')">♥ 爱心</button>
+                    <button type="button" data-top-shape="star" onclick="window.__setTopShape('star')">★ 五角星</button>
+                </div>
             </div>
 
             <div class="setup-group">
@@ -217,6 +255,15 @@ h1 { word-break: break-word; }
                 </div>
             </div>
 
+                        <!-- SHARE-LINK-INJECTED 专属链接 -->
+            <div class="setup-group">
+                <label class="setup-label">收件人（可选）</label>
+                <input type="text" id="recipient-input" class="setup-input" placeholder="留给谁" maxlength="20">
+                <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:12px;color:#cfa6c0;cursor:pointer">
+                    <input type="checkbox" id="hide-name"> 链接里隐藏名字
+                </label>
+            </div>
+            <button type="button" class="link-btn" id="setup-link-btn" onclick="generateShareLink()">生成专属链接</button>
             <button class="action-btn" onclick="finishSetupAndReveal()">开 始</button>
         </div>
     </div>
@@ -227,6 +274,7 @@ h1 { word-break: break-word; }
 
     <div id="ui-layer">
         <h1 id="main-title">Merry Christmas</h1>
+    <div id="share-to"></div>
     </div>
 
     <!-- WEBCAM -->
@@ -262,10 +310,11 @@ h1 { word-break: break-word; }
             const btn = document.getElementById('init-btn');
             const spinner = document.getElementById('sys-spinner');
 
-            if (DEMO) {
+            if (DEMO || window.__shareView) {
                 document.getElementById('system-loader').style.display = 'none';
                 document.getElementById('setup-screen').style.display = 'none';
                 document.getElementById('fade-in').classList.add('gone');
+                if (window.__shareView) window.__applyShareView();
                 setTimeout(() => { if (window.__demoActivate) window.__demoActivate(); }, 400);
                 return;
             }
@@ -330,6 +379,7 @@ h1 { word-break: break-word; }
         function finishSetupAndReveal() {
             const greeting = document.getElementById('greeting-input').value.trim() || "Merry Christmas";
             document.getElementById('main-title').innerText = greeting;
+            if (window.__fitTitle) window.__fitTitle(greeting);
 
             if (userPhotos.length > 0 && window.addPhotosToRunningScene) {
                 window.addPhotosToRunningScene(userPhotos);
@@ -894,6 +944,174 @@ h1 { word-break: break-word; }
             const star = new THREE.Mesh(geo, mat);
             star.position.set(0, y, 0);
             mainGroup.add(star);
+        // HEART-DOTS-CLASSIC 树顶形状：爱心 / 五角星（互斥二选一）
+        // 爱心由光点组成，与树体同一套着色器（柔核 + 十字星芒 + 闪烁）
+        (function () {
+            const HEART_COLOR = 0xb8cdf5;
+            const hs = new THREE.Shape();
+            hs.moveTo(0, -0.85);
+            hs.bezierCurveTo(-1.5, 0.20, -0.70, 1.20, 0, 0.52);
+            hs.bezierCurveTo(0.70, 1.20, 1.5, 0.20, 0, -0.85);
+            hs.closePath();
+
+            // 轮廓多边形 + 射线法判断点是否在心形内
+            const outline = hs.getPoints(72);
+            let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+            outline.forEach(function (p) {
+                minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
+                minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y);
+            });
+            const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+            const inside = function (x, y) {
+                let hit = false;
+                for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
+                    const a = outline[i], b = outline[j];
+                    if (((a.y > y) !== (b.y > y)) &&
+                        (x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x)) hit = !hit;
+                }
+                return hit;
+            };
+
+            const MOBILE = (typeof IS_MOBILE !== 'undefined' && IS_MOBILE);
+            const N = MOBILE ? 1300 : 2600;
+            const SCALE = 1.5;
+            const pos = new Float32Array(N * 3);
+            const col = new Float32Array(N * 3);
+            const siz = new Float32Array(N);
+            const pha = new Float32Array(N);
+
+            const cBase = new THREE.Color(HEART_COLOR);
+            const cLight = cBase.clone().lerp(new THREE.Color(0xffffff), 0.55);
+            const cWhite = new THREE.Color(0xfff6e6);
+
+            let n = 0, guard = 0;
+            while (n < N && guard < 400000) {
+                guard++;
+                let x, y;
+                if (n % 3 === 0) {
+                    // 贴轮廓取点：让心形外形清晰可辨
+                    const k = Math.floor(Math.random() * outline.length);
+                    const a = outline[k], b = outline[(k + 1) % outline.length];
+                    const t = Math.random();
+                    const px = a.x + (b.x - a.x) * t, py = a.y + (b.y - a.y) * t;
+                    const pull = 0.02 + Math.random() * 0.17;
+                    x = px + (cx - px) * pull;
+                    y = py + (cy - py) * pull;
+                    if (!inside(x, y)) continue;
+                } else {
+                    x = minX + Math.random() * (maxX - minX);
+                    y = minY + Math.random() * (maxY - minY);
+                    if (!inside(x, y)) continue;
+                }
+                pos[n * 3] = (x - cx) * SCALE;
+                pos[n * 3 + 1] = (y - cy) * SCALE;
+                pos[n * 3 + 2] = (Math.random() - 0.5) * 0.45;
+
+                const r = Math.random();
+                const c = r < 0.54 ? cBase : (r < 0.86 ? cLight : cWhite);
+                col[n * 3] = c.r; col[n * 3 + 1] = c.g; col[n * 3 + 2] = c.b;
+
+                let s = 1.05 + Math.random() * 0.95;
+                if (Math.random() < 0.035) s = 2.6 + Math.random() * 1.3;
+                siz[n] = s;
+                pha[n] = Math.random();
+                n++;
+            }
+
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+            geo.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
+            geo.setAttribute('aSize', new THREE.BufferAttribute(siz, 1));
+            geo.setAttribute('aPhase', new THREE.BufferAttribute(pha, 1));
+            geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 8);
+
+            const mat = new THREE.ShaderMaterial({
+                uniforms: {
+                    uTime: { value: 0 },
+                    uAlpha: { value: 1 },
+                    uPixelRatio: { value: 1 }
+                },
+                vertexShader: `
+                    uniform float uTime;
+                    uniform float uPixelRatio;
+                    attribute vec3 aColor;
+                    attribute float aSize;
+                    attribute float aPhase;
+                    varying vec3 vColor;
+                    varying float vTw;
+                    void main() {
+                        // 公告板：只取模型平移，点阵始终正对镜头，树旋转时心形不会变成一条线
+                        vec4 center = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+                        vec3 p = position;
+                        p.x += sin(uTime * 0.9 + aPhase * 6.283) * 0.022;
+                        p.y += cos(uTime * 0.8 + aPhase * 5.113) * 0.022;
+                        vec4 mv = center + vec4(p.xy, p.z, 0.0);
+
+                        float tw = 0.5 + 0.5 * sin(uTime * 2.4 + aPhase * 12.566);
+                        tw = pow(tw, 1.9);
+                        vTw = 0.24 + tw * 0.76;
+
+                        gl_PointSize = aSize * uPixelRatio * (74.0 / max(-mv.z, 0.001)) * (0.82 + 0.34 * tw);
+                        gl_PointSize = min(gl_PointSize, 40.0);
+                        gl_Position = projectionMatrix * mv;
+                        vColor = aColor;
+                    }
+                `,
+                fragmentShader: `
+                    uniform float uAlpha;
+                    varying vec3 vColor;
+                    varying float vTw;
+                    void main() {
+                        vec2 uv = gl_PointCoord - vec2(0.5);
+                        float r = length(uv) * 2.0;
+                        if (r > 1.0) discard;
+
+                        float core = pow(1.0 - r, 2.6);
+                        float rayX = max(0.0, 1.0 - abs(uv.y) * 26.0) * max(0.0, 1.0 - abs(uv.x) * 2.3);
+                        float rayY = max(0.0, 1.0 - abs(uv.x) * 26.0) * max(0.0, 1.0 - abs(uv.y) * 2.3);
+                        float rays = (rayX + rayY) * 0.42;
+
+                        float a = clamp((core + rays * 0.55) * vTw, 0.0, 1.0);
+                        if (a < 0.004) discard;
+
+                        vec3 c = mix(vColor, vec3(1.0), pow(core, 4.0) * 0.55);
+                        gl_FragColor = vec4(c * (0.55 + core * 0.9), a * 0.34 * uAlpha);
+                    }
+                `,
+                transparent: true,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
+                depthTest: false,
+                fog: false
+            });
+            // 兼容旧动画代码里的 material.opacity 写法：直接映射到 uAlpha
+            Object.defineProperty(mat, 'opacity', {
+                get: function () { return mat.uniforms.uAlpha.value; },
+                set: function (v) { mat.uniforms.uAlpha.value = v; }
+            });
+
+            const heartPoints = new THREE.Points(geo, mat);
+            heartPoints.position.copy(star.position);
+            heartPoints.frustumCulled = false;
+            heartPoints.renderOrder = 10;
+            heartPoints.onBeforeRender = function (renderer) {
+                mat.uniforms.uTime.value = performance.now() * 0.001;
+                if (renderer && renderer.getPixelRatio) {
+                    mat.uniforms.uPixelRatio.value = renderer.getPixelRatio();
+                }
+                mat.uniformsNeedUpdate = true;
+            };
+            mainGroup.add(heartPoints);
+            window.__topHeart = heartPoints;
+            window.__topStar = star;
+            window.__applyTopShape = function () {
+                var isHeart = window.__topShape === 'heart';
+                heartPoints.visible = isHeart;
+                star.visible = !isHeart;
+            };
+            window.__applyTopShape();
+        })();
+
 
             // 双层光晕
             const halo1 = new THREE.Sprite(new THREE.SpriteMaterial({
@@ -1519,7 +1737,11 @@ h1 { word-break: break-word; }
                 starSprite.star.rotation.y = Math.sin(t * 0.45) * 0.13;
                 starSprite.star.rotation.z = Math.sin(t * 0.5) * 0.04;
                 starSprite.star.material.opacity = Math.min(0.88, solid * 1.4);
-                starSprite.star.visible = solid > 0.03;
+                starSprite.star.visible = solid > 0.03 && window.__topShape !== 'heart';
+                if (window.__topHeart) {
+                    window.__topHeart.material.opacity = Math.min(0.98, solid * 1.5);
+                    window.__topHeart.visible = solid > 0.03 && window.__topShape === 'heart';
+                }
                 starSprite.halo1.visible = solid > 0.03;
                 starSprite.halo2.visible = solid > 0.03;
                 starSprite.light.intensity = 110 * solid;
@@ -1584,6 +1806,144 @@ h1 { word-break: break-word; }
         }, 500);
     })();
     </script>
+<style id="share-link-style">
+/* WISH-WRAP 祝福语支持换行：输入框改 textarea，标题按字数自动缩小字号 */
+/* WISH-WRAP 祝福语支持换行：输入框改 textarea，标题按字数自动缩小字号 */
+textarea.setup-input{resize:vertical;min-height:64px;line-height:1.5;font-size:14px}
+#main-title{white-space:pre-line;text-wrap:balance;max-width:92vw}
+#main-title[data-len="long"]{font-size:min(5vw,34px)!important;letter-spacing:3px!important;line-height:1.4}
+#main-title[data-len="xlong"]{font-size:min(3.6vw,24px)!important;letter-spacing:2px!important;line-height:1.45}
+#share-to{white-space:pre-line;max-width:92vw}
+
+/* SHARE-LINK-INJECTED */
+.link-btn{display:block;width:100%;margin:10px 0 4px;padding:10px;cursor:pointer;
+  border:1px solid rgba(255,159,208,.55);border-radius:6px;background:rgba(255,159,208,.08);
+  color:#ffc8e4;font:14px/1.3 'Microsoft YaHei',sans-serif;letter-spacing:2px;transition:background .2s}
+.link-btn:hover{background:rgba(255,159,208,.18)}
+#share-to{position:fixed;left:0;right:0;top:calc(min(7.4vw,52px) + 28px);z-index:20;
+  text-align:center;font:400 22px/1.4 Georgia,'Times New Roman',serif;letter-spacing:3px;
+  color:#ffc8e4;text-shadow:0 0 24px rgba(255,105,163,.55);pointer-events:none}
+#share-to:empty{display:none}
+#share-link-btn{position:fixed;right:16px;bottom:14px;z-index:210;cursor:pointer;
+  font:12px/1 'Microsoft YaHei',sans-serif;letter-spacing:1px;color:rgba(255,200,228,.72);
+  padding:7px 13px;border-radius:999px;border:1px solid rgba(255,159,208,.28);
+  background:rgba(0,0,0,.34);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+#share-link-btn:hover{color:#fff;border-color:rgba(255,159,208,.6);background:rgba(0,0,0,.62)}
+body.clean-view #share-link-btn{display:none}
+</style>
+<script>
+/* SHARE-LINK-INJECTED 生成链接 / 分享视图 */
+(function () {
+  var params = new URLSearchParams(location.search);
+  var wish = params.get('wish');
+  var to = params.get('to');
+  window.__shareView = wish !== null || to !== null;
+
+  window.__fitTitle = function (text) {
+    var el = document.getElementById('main-title');
+    if (!el) return;
+    var len = String(text || '').replace(/\s/g, '').length;
+    el.setAttribute('data-len', len > 60 ? 'xlong' : (len > 26 ? 'long' : 'normal'));
+  };
+
+  window.__applyShareView = function () {
+    var title = document.getElementById('main-title');
+    var nameLine = document.getElementById('share-to');
+    var text = wish || 'Merry Christmas';
+    if (title) title.innerText = text;
+    if (window.__fitTitle) window.__fitTitle(text);
+    if (nameLine) nameLine.textContent = (to && params.get('hideName') !== '1') ? ('For ' + to) : '';
+    var greeting = document.getElementById('greeting-input');
+    if (greeting) greeting.value = text;
+    var recipient = document.getElementById('recipient-input');
+    if (recipient) recipient.value = to || '';
+    document.body.classList.add('clean-view');
+  };
+
+  function feedback(ok) {
+    var labels = ['share-link-btn', 'setup-link-btn'];
+    labels.forEach(function (id) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = ok ? '链接已复制' : '链接已生成，请手动复制';
+      setTimeout(function () {
+        el.textContent = id === 'share-link-btn' ? '生成链接' : '生成专属链接';
+      }, 2200);
+    });
+    if (!ok) window.prompt('复制这条链接发给朋友：', window.__lastShareLink || '');
+  }
+
+  function copyFallback(link) {
+    var ta = document.createElement('textarea');
+    ta.value = link;
+    ta.style.cssText = 'position:fixed;left:-9999px;top:0';
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    feedback(ok);
+  }
+
+  window.generateShareLink = function () {
+    var greeting = document.getElementById('greeting-input');
+    var recipient = document.getElementById('recipient-input');
+    var text = (greeting && greeting.value.trim()) || 'Merry Christmas';
+    var name = (recipient && recipient.value.trim()) || '';
+    var hide = document.getElementById('hide-name');
+    var url = new URL(location.href);
+    var shareCode = new URLSearchParams(location.search).get('sharecode');
+    url.search = '';
+    url.hash = '';
+    if (shareCode) url.searchParams.set('sharecode', shareCode);
+    if (name) url.searchParams.set('to', name);
+    if (text && text !== 'Merry Christmas') url.searchParams.set('wish', text);
+    if (name && hide && hide.checked) url.searchParams.set('hideName', '1');
+    url.searchParams.set('shape', window.__topShape || 'heart');
+    var link = url.toString();
+    window.__lastShareLink = link;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(link).then(function () { feedback(true); },
+        function () { copyFallback(link); });
+    } else copyFallback(link);
+    return link;
+  };
+})();
+</script>
+<button type="button" id="share-link-btn" onclick="generateShareLink()">生成链接</button>
+
+<script>
+/* SHARECODE-AWARE 发布站的访问码随站内链接传递 */
+(function () {
+  var code = new URLSearchParams(location.search).get('sharecode');
+  if (!code) return;
+  document.querySelectorAll('a[href]').forEach(function (a) {
+    var href = a.getAttribute('href');
+    if (!href || /^(https?:|mailto:|tel:|javascript:|#)/i.test(href)) return;
+    var u = new URL(href, location.href);
+    if (!u.searchParams.has('sharecode')) u.searchParams.set('sharecode', code);
+    a.setAttribute('href', href + (href.indexOf('?') >= 0 ? '&' : '?') + 'sharecode=' + encodeURIComponent(code));
+  });
+})();
+</script>
+
+<style id="top-shape-style">
+/* TOP-SHAPE-SWITCH */
+.shape-switch{display:flex;gap:8px;margin-top:2px}
+.shape-switch button{flex:1;padding:8px 6px;cursor:pointer;border:1px solid rgba(255,255,255,.22);
+  border-radius:6px;background:rgba(255,255,255,.05);color:#fff;
+  font:13px/1.3 'Microsoft YaHei',sans-serif;letter-spacing:1px;transition:all .2s}
+.shape-switch button:hover{background:rgba(255,255,255,.14)}
+.shape-switch button.active{border-color:rgba(255,180,220,.9);background:rgba(255,160,210,.22);
+  box-shadow:0 0 16px rgba(255,160,210,.25)}
+#shape-fab{position:fixed;right:16px;bottom:52px;z-index:210;cursor:pointer;
+  font:12px/1 'Microsoft YaHei',sans-serif;letter-spacing:1px;color:rgba(255,255,255,.80);
+  padding:7px 13px;border-radius:999px;border:1px solid rgba(255,255,255,.24);
+  background:rgba(0,0,0,.34);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+#shape-fab:hover{color:#fff;border-color:rgba(255,180,220,.7);background:rgba(0,0,0,.62)}
+body.clean-view #shape-fab{display:none}
+</style>
+<button type="button" id="shape-fab" onclick="window.__setTopShape(window.__topShape === 'heart' ? 'star' : 'heart')">♥ 爱心</button>
 </body>
 
 </html>
